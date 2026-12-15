@@ -182,6 +182,12 @@ model, tfidf = load_model()
 
 
 # ---------------- TEXT PREPROCESSING ----------------
+import nltk
+from nltk.corpus import stopwords
+
+# Download NLTK stopwords if not already available
+nltk.download("stopwords", quiet=True)
+
 stop_words = set(stopwords.words("english"))
 stemmer = PorterStemmer()
 
