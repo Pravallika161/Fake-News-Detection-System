@@ -3,19 +3,25 @@ import streamlit as st
 import joblib
 import re
 import nltk
+
 from nltk.corpus import stopwords
 from nltk.stem import PorterStemmer
 
+
 # ---------------- PAGE CONFIG ----------------
+
 st.set_page_config(
     page_title="TruthLens | Fake News Detector",
     page_icon="🔎",
     layout="wide"
 )
 
+
 # ---------------- CUSTOM DESIGN ----------------
+
 st.markdown("""
 <style>
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 html, body, [class*="css"] {
@@ -172,32 +178,56 @@ div[data-testid="stMetric"] {
 
 
 # ---------------- LOAD MODEL ----------------
+
 @st.cache_resource
 def load_model():
+
     model = joblib.load("fake_news_model.pkl")
     tfidf = joblib.load("tfidf_vectorizer.pkl")
+
     return model, tfidf
+
 
 model, tfidf = load_model()
 
 
-# ---------------- TEXT PREPROCESSING ----------------
-import nltk
-from nltk.corpus import stopwords
+# ---------------- NLTK STOPWORDS ----------------
 
-# Download NLTK stopwords if not already available
-nltk.download("stopwords", quiet=True)
+@st.cache_resource
+def load_stopwords():
 
-stop_words = set(stopwords.words("english"))
+    try:
+        nltk.data.find("corpora/stopwords")
+    except LookupError:
+        downloaded = nltk.download("stopwords", quiet=True)
+
+        if not downloaded:
+            raise RuntimeError(
+                "Unable to download NLTK stopwords. "
+                "Please check the deployment dependencies."
+            )
+
+    return set(stopwords.words("english"))
+
+
+stop_words = load_stopwords()
 stemmer = PorterStemmer()
 
+
+# ---------------- TEXT PREPROCESSING ----------------
+
 def clean_text(text):
+
     text = str(text).lower()
+
     text = re.sub(r"http\S+|www\S+", "", text)
+
     text = re.sub(r"[^a-zA-Z\s]", "", text)
+
     text = re.sub(r"\s+", " ", text).strip()
 
     words = text.split()
+
     words = [
         stemmer.stem(word)
         for word in words
@@ -208,13 +238,17 @@ def clean_text(text):
 
 
 # ---------------- SIDEBAR ----------------
+
 with st.sidebar:
+
     st.markdown("# 🔎 TruthLens")
+
     st.caption("INTELLIGENT NEWS ANALYSIS")
 
     st.divider()
 
     st.markdown("### 📌 About the Project")
+
     st.write(
         "TruthLens uses Natural Language Processing "
         "and Machine Learning to classify news articles "
@@ -224,6 +258,7 @@ with st.sidebar:
     st.divider()
 
     st.markdown("### 🤖 Technology")
+
     st.markdown("""
     - Python
     - Scikit-learn
@@ -236,6 +271,7 @@ with st.sidebar:
     st.divider()
 
     st.markdown("### 📊 Model Performance")
+
     st.metric("Test Accuracy", "98.88%")
 
     st.caption("Measured on the held-out test dataset.")
@@ -246,23 +282,37 @@ with st.sidebar:
 
 
 # ---------------- HERO SECTION ----------------
+
 st.markdown("""
 <div class="hero">
-    <div class="eyebrow">AI-POWERED INFORMATION ANALYSIS</div>
+
+    <div class="eyebrow">
+        AI-POWERED INFORMATION ANALYSIS
+    </div>
+
     <h1>🔎 TruthLens</h1>
+
     <p>Fake News Detection System</p>
-    <p>Analyze news articles with Machine Learning and NLP.</p>
+
+    <p>
+        Analyze news articles with Machine Learning and NLP.
+    </p>
+
 </div>
 """, unsafe_allow_html=True)
 
 
 # ---------------- INFORMATION CARDS ----------------
-st.markdown('<div class="section-title">⚡ System Overview</div>',
-            unsafe_allow_html=True)
+
+st.markdown(
+    '<div class="section-title">⚡ System Overview</div>',
+    unsafe_allow_html=True
+)
 
 c1, c2, c3 = st.columns(3)
 
 with c1:
+
     st.markdown("""
     <div class="info-card">
         <h3>🧠 MACHINE LEARNING</h3>
@@ -270,7 +320,9 @@ with c1:
     </div>
     """, unsafe_allow_html=True)
 
+
 with c2:
+
     st.markdown("""
     <div class="info-card">
         <h3>🔤 TEXT ANALYSIS</h3>
@@ -278,7 +330,9 @@ with c2:
     </div>
     """, unsafe_allow_html=True)
 
+
 with c3:
+
     st.markdown("""
     <div class="info-card">
         <h3>📈 TEST ACCURACY</h3>
@@ -288,15 +342,21 @@ with c3:
 
 
 # ---------------- NEWS INPUT ----------------
-st.markdown('<div class="section-title">📰 Analyze Your News</div>',
-            unsafe_allow_html=True)
 
-st.write("Paste a news headline or complete article below.")
+st.markdown(
+    '<div class="section-title">📰 Analyze Your News</div>',
+    unsafe_allow_html=True
+)
+
+st.write(
+    "Paste a complete news article below. "
+    "For more meaningful analysis, enter at least 30 words."
+)
 
 news = st.text_area(
     "NEWS ARTICLE",
     height=200,
-    placeholder="Paste your news article here..."
+    placeholder="Paste your complete news article here..."
 )
 
 predict_button = st.button(
@@ -306,23 +366,43 @@ predict_button = st.button(
 
 
 # ---------------- PREDICTION ----------------
+
 if predict_button:
 
     if not news.strip():
+
         st.warning("Please enter a news article first.")
 
+    elif len(news.split()) < 30:
+
+        st.warning(
+            "⚠️ Your input is too short for reliable analysis."
+        )
+
+        st.info(
+            "Please enter a complete news article containing "
+            "at least 30 words. Short statements may be "
+            "misclassified by this model."
+        )
+
     else:
+
         cleaned_news = clean_text(news)
 
         if not cleaned_news.strip():
-            st.warning("Please enter meaningful English news text.")
+
+            st.warning(
+                "Please enter meaningful English news text."
+            )
 
         else:
+
             with st.spinner("Analyzing article using AI..."):
 
                 news_vector = tfidf.transform([cleaned_news])
 
                 prediction = model.predict(news_vector)[0]
+
                 probabilities = model.predict_proba(news_vector)[0]
 
                 confidence = max(probabilities) * 100
@@ -335,52 +415,84 @@ if predict_button:
             )
 
             if prediction == 0:
+
                 result = "⚠️ FAKE NEWS"
-                st.error("⚠️ The model classified this article as FAKE NEWS.")
+
+                st.error(
+                    "⚠️ The model classified this article as FAKE NEWS."
+                )
+
             else:
+
                 result = "✅ REAL NEWS"
-                st.success("✅ The model classified this article as REAL NEWS.")
+
+                st.success(
+                    "✅ The model classified this article as REAL NEWS."
+                )
 
             st.markdown(f"""
             <div class="result-card">
-                <div class="result-label">MODEL PREDICTION</div>
-                <div class="result-value">{result}</div>
+
+                <div class="result-label">
+                    MODEL PREDICTION
+                </div>
+
+                <div class="result-value">
+                    {result}
+                </div>
+
             </div>
             """, unsafe_allow_html=True)
 
             col1, col2 = st.columns(2)
 
             with col1:
-                st.metric("Prediction Confidence", f"{confidence:.2f}%")
+
+                st.metric(
+                    "Prediction Confidence",
+                    f"{confidence:.2f}%"
+                )
 
             with col2:
+
                 st.metric(
                     "Classification",
                     "Fake" if prediction == 0 else "Real"
                 )
 
             st.markdown("#### Confidence Indicator")
+
             st.progress(float(confidence / 100))
 
             st.caption(
-                "Confidence represents the model's predicted probability "
-                "for the selected class, not the probability that the article "
-                "is factually true."
+                "This confidence score represents the model's "
+                "predicted probability, not the probability that "
+                "the article is factually true."
             )
 
             st.info(
-                "This system identifies patterns learned from its training "
-                "dataset. It does not independently fact-check news sources."
+                "TruthLens is a machine-learning text classifier, "
+                "not an independent fact-checking system. "
+                "Always verify important claims using reliable sources."
             )
 
 
 # ---------------- FOOTER ----------------
+
 st.divider()
 
 st.markdown("""
 <div class="footer">
+
     <h3>🔎 TruthLens | Fake News Detection</h3>
-    <p>Built with Python • Machine Learning • NLP • Streamlit</p>
-    <p>Academic and Company Project Demonstration</p>
+
+    <p>
+        Built with Python • Machine Learning • NLP • Streamlit
+    </p>
+
+    <p>
+        Academic and Company Project Demonstration
+    </p>
+
 </div>
 """, unsafe_allow_html=True)
